@@ -448,70 +448,74 @@ function SetupScreen({ onComplete, onLoadSample, storageError }) {
   const validIncome = Number.isFinite(numericIncome) && numericIncome > 0
 
   return (
-    <div className="setup-page">
-      <div className="setup-copy">
-        <header className="setup-brand">
+    <>
+      <header className="app-header setup-header">
+        <div className="brand">
           <span className="brand-mark"><IndianRupee size={18} strokeWidth={2.5} /></span>
           <span>ClearSpend</span>
-        </header>
-        <div className="setup-intro">
-          <span className="eyebrow">A calmer way to spend</span>
-          <h1>Let&apos;s set up your budget.</h1>
-          <p>Start with your monthly take-home pay. You can change this any time.</p>
         </div>
-        <div className="privacy-card setup-privacy-card">
-          <span className="privacy-icon"><ShieldCheck size={21} /></span>
-          <span><strong>Your data stays on this device</strong><small>Private by design. Nothing is uploaded.</small></span>
-        </div>
-        <div className="faq-list">
-          <div className="faq-heading"><CircleHelp size={16} /> A few quick answers</div>
-          {faqs.map(([question, answer]) => (
-            <details className="faq-item" key={question}>
-              <summary>{question}<ChevronDown size={16} /></summary>
-              <p>{answer}</p>
-            </details>
-          ))}
-        </div>
-        <p className="setup-footnote"><LockKeyhole size={13} /> No bank connection. No account needed.</p>
-      </div>
-      <div className="setup-panel">
-        <form
-          className="setup-form"
-          onSubmit={(event) => {
-            event.preventDefault()
-            if (validIncome) onComplete(numericIncome)
-          }}
-        >
-          <label htmlFor="monthly-income">Monthly take-home pay (₹)</label>
-          <div className="amount-input">
-            <span>₹</span>
-            <input
-              autoComplete="off"
-              id="monthly-income"
-              inputMode="numeric"
-              min="1"
-              onChange={(event) => setIncome(event.target.value.replace(/\D/g, ''))}
-              placeholder="e.g. 85,000"
-              required
-              type="text"
-              value={income ? Number(income).toLocaleString('en-IN') : ''}
-            />
+      </header>
+      <div className="setup-page">
+        <div className="setup-copy">
+          <div className="setup-intro">
+            <span className="eyebrow">A calmer way to spend</span>
+            <h1>Let&apos;s set up your budget.</h1>
+            <p>Start with your monthly take-home pay. You can change this any time.</p>
           </div>
-          <div className="targets-preview" aria-live="polite">
-            <div className="targets-title">Your targets</div>
-            <div className="target-line">
-              <span>Needs <strong>{formatCurrency(validIncome ? numericIncome * 0.5 : 0)}</strong></span>
-              <span>Wants <strong>{formatCurrency(validIncome ? numericIncome * 0.3 : 0)}</strong></span>
-              <span>Savings <strong>{formatCurrency(validIncome ? numericIncome * 0.2 : 0)}</strong></span>
+          <div className="privacy-card setup-privacy-card">
+            <span className="privacy-icon"><ShieldCheck size={21} /></span>
+            <span><strong>Your data stays on this device</strong><small>Private by design. Nothing is uploaded.</small></span>
+          </div>
+          <div className="faq-list">
+            <div className="faq-heading"><CircleHelp size={16} /> A few quick answers</div>
+            {faqs.map(([question, answer]) => (
+              <details className="faq-item" key={question}>
+                <summary>{question}<ChevronDown size={16} /></summary>
+                <p>{answer}</p>
+              </details>
+            ))}
+          </div>
+          <p className="setup-footnote"><LockKeyhole size={13} /> No bank connection. No account needed.</p>
+        </div>
+        <div className="setup-panel">
+          <form
+            className="setup-form"
+            onSubmit={(event) => {
+              event.preventDefault()
+              if (validIncome) onComplete(numericIncome)
+            }}
+          >
+            <label htmlFor="monthly-income">Monthly take-home pay (₹)</label>
+            <div className="amount-input">
+              <span>₹</span>
+              <input
+                autoComplete="off"
+                id="monthly-income"
+                inputMode="numeric"
+                min="1"
+                onChange={(event) => setIncome(event.target.value.replace(/\D/g, ''))}
+                placeholder="e.g. 85,000"
+                required
+                type="text"
+                value={income ? Number(income).toLocaleString('en-IN') : ''}
+              />
             </div>
-            <div className="target-bar" aria-hidden="true"><i /><i /><i /></div>
-          </div>
-          {storageError && <p className="error-message" role="alert">{storageError}</p>}
-          <button className="primary-button" disabled={!validIncome} type="submit">Start tracking <ArrowUpRight size={18} /></button>
-          <SampleDataButton onClick={onLoadSample} />
-        </form>
+            <div className="targets-preview" aria-live="polite">
+              <div className="targets-title">Your targets</div>
+              <div className="target-line">
+                <span>Needs <strong>{formatCurrency(validIncome ? numericIncome * 0.5 : 0)}</strong></span>
+                <span>Wants <strong>{formatCurrency(validIncome ? numericIncome * 0.3 : 0)}</strong></span>
+                <span>Savings <strong>{formatCurrency(validIncome ? numericIncome * 0.2 : 0)}</strong></span>
+              </div>
+              <div className="target-bar" aria-hidden="true"><i /><i /><i /></div>
+            </div>
+            {storageError && <p className="error-message" role="alert">{storageError}</p>}
+            <button className="primary-button" disabled={!validIncome} type="submit">Start tracking <ArrowUpRight size={18} /></button>
+            <SampleDataButton onClick={onLoadSample} />
+          </form>
+        </div>
       </div>
-    </div>
+    </>
   )
 }
 
