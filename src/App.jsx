@@ -935,6 +935,9 @@ function AddScreen({ categories, learnedRules, onLearnedRule, onSave, storageErr
   const [speechMessage, setSpeechMessage] = useState('')
   const [listening, setListening] = useState(false)
   const recognitionRef = useRef(null)
+  const recognitionActiveRef = useRef(false)
+  const restartAfterEndRef = useRef(false)
+  const startRecognitionRef = useRef(null)
   const SpeechRecognition = typeof window === 'undefined'
     ? null
     : window.SpeechRecognition ?? window.webkitSpeechRecognition
@@ -946,16 +949,46 @@ function AddScreen({ categories, learnedRules, onLearnedRule, onSave, storageErr
     recognition.lang = 'en-IN'
     recognition.continuous = false
     recognition.interimResults = false
+    const startRecognition = () => {
+      recognitionActiveRef.current = true
+      setListening(true)
+      setSpeechMessage('')
+      try {
+        recognition.start()
+      } catch {
+        recognitionActiveRef.current = false
+        setListening(false)
+        setSpeechMessage('Voice input could not start. Please try again.')
+      }
+    }
+    startRecognitionRef.current = startRecognition
     recognition.onstart = () => {
+      recognitionActiveRef.current = true
       setListening(true)
       setSpeechMessage('')
     }
-    recognition.onend = () => setListening(false)
-    recognition.onerror = (event) => {
+    recognition.onend = () => {
+      recognitionActiveRef.current = false
       setListening(false)
-      setSpeechMessage(event.error === 'not-allowed'
-        ? 'Microphone permission was denied.'
-        : 'Voice input stopped. Please try again.')
+      if (restartAfterEndRef.current) {
+        restartAfterEndRef.current = false
+        startRecognitionRef.current?.()
+      }
+    }
+    recognition.onerror = (event) => {
+      console.warn('Speech recognition error:', event.error, event.message)
+      recognitionActiveRef.current = false
+      setListening(false)
+      const messages = {
+        'not-allowed': 'Microphone permission denied. Allow mic access in browser settings.',
+        'service-not-allowed': 'Microphone permission denied. Allow mic access in browser settings.',
+        'no-speech': 'No speech detected. Please speak clearly and try again.',
+        'audio-capture': 'No microphone found. Check your device audio settings.',
+        network: 'Speech service connection failed (check internet or try Chrome/Edge).',
+      }
+      if (event.error !== 'aborted') {
+        setSpeechMessage(messages[event.error] ?? `Voice input stopped (${event.error}).`)
+      }
     }
     recognition.onresult = (event) => {
       const transcript = Array.from(event.results)
@@ -969,12 +1002,15 @@ function AddScreen({ categories, learnedRules, onLearnedRule, onSave, storageErr
     }
     recognitionRef.current = recognition
     return () => {
+      restartAfterEndRef.current = false
       recognition.onstart = null
       recognition.onend = null
       recognition.onerror = null
       recognition.onresult = null
-      recognition.abort()
+      if (recognitionActiveRef.current) recognition.stop()
+      recognitionActiveRef.current = false
       recognitionRef.current = null
+      startRecognitionRef.current = null
     }
   }, [SpeechRecognition, speechSupported])
 
@@ -1058,16 +1094,25 @@ function AddScreen({ categories, learnedRules, onLearnedRule, onSave, storageErr
   }
 
   const handleVoiceInput = () => {
-    if (!recognitionRef.current) return
-    if (listening) {
-      recognitionRef.current.stop()
+    const recognition = recognitionRef.current
+    if (!recognition) return
+    if (recognitionActiveRef.current && listening) {
+      recognition.stop()
       return
     }
-    try {
-      recognitionRef.current.start()
-    } catch {
-      setSpeechMessage('Voice input could not start. Please try again.')
+    if (recognitionActiveRef.current) {
+      restartAfterEndRef.current = true
+      try {
+        recognition.abort()
+      } catch {
+        restartAfterEndRef.current = false
+        recognitionActiveRef.current = false
+        setListening(false)
+        setSpeechMessage('Voice input could not restart. Please try again.')
+      }
+      return
     }
+    startRecognitionRef.current?.()
   }
 
   return (
