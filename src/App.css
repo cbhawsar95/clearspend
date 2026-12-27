@@ -143,7 +143,7 @@ p {
 
 .bottom-nav {
   position: fixed;
-  z-index: 4;
+  z-index: 40;
   bottom: 0;
   left: 50%;
   display: flex;
@@ -207,7 +207,7 @@ p {
 
 .ai-coach-launcher {
   position: fixed;
-  z-index: 7;
+  z-index: 60;
   right: 16px;
   bottom: 84px;
   display: inline-flex;
@@ -231,17 +231,19 @@ p {
 
 .ai-coach-overlay {
   position: fixed;
-  z-index: 12;
+  z-index: 100;
   inset: 0;
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  overflow-x: hidden;
   background: rgba(16, 29, 46, 0.42);
 }
 
 .ai-coach-panel {
   display: flex;
   width: min(100%, 430px);
+  min-width: 0;
   height: 78vh;
   height: min(78dvh, 650px);
   max-height: calc(100vh - 12px);
@@ -416,6 +418,18 @@ p {
   .toast {
     bottom: 148px;
   }
+
+  .ai-coach-launcher {
+    width: 52px;
+    height: 52px;
+    min-height: 52px;
+    padding: 0;
+  }
+
+  .ai-coach-launcher-label {
+    display: none;
+  }
+
 }
 
 /* Setup */
@@ -428,10 +442,33 @@ p {
 }
 
 .setup-page {
+  display: flex;
+  flex-direction: column;
   max-width: 360px;
   margin: 0 auto;
   padding-bottom: 20px;
 }
+
+.setup-copy,
+.setup-panel {
+  display: contents;
+}
+
+.setup-form {
+  display: contents;
+}
+
+.setup-brand { order: 0; }
+.setup-intro { order: 1; }
+.setup-form label { order: 2; }
+.setup-form .amount-input { order: 3; }
+.setup-form .targets-preview { order: 4; }
+.setup-privacy-card { order: 5; }
+.setup-form .error-message { order: 6; }
+.setup-form .primary-button { order: 7; }
+.setup-form .sample-data-button { order: 8; }
+.faq-list { order: 9; }
+.setup-footnote { order: 10; }
 
 .setup-intro {
   margin: 29px 0 24px;
@@ -2767,10 +2804,70 @@ p {
   }
 
   .app-shell:has(.setup-page) {
+    display: flex;
+    width: min(100%, 1040px);
+    max-width: 1040px;
+    min-height: 100vh;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .setup-page {
+    display: grid;
+    width: 100%;
+    max-width: 1040px;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 0.9fr);
+    align-items: center;
+    gap: clamp(40px, 7vw, 88px);
+    margin: 0 auto;
+    padding: 0 40px;
+  }
+
+  .setup-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .setup-panel {
     display: block;
-    width: min(100%, 520px);
-    max-width: 520px;
-    padding: 0 40px 40px;
+    min-width: 0;
+    padding: clamp(26px, 4vw, 42px);
+    border: 1px solid #edf0f3;
+    border-radius: 16px;
+    background: #fff;
+    box-shadow: 0 14px 38px rgba(23, 40, 63, 0.07);
+  }
+
+  .setup-form {
+    display: block;
+  }
+
+  .setup-copy > .setup-brand,
+  .setup-copy > .setup-intro,
+  .setup-copy > .setup-privacy-card,
+  .setup-copy > .faq-list,
+  .setup-copy > .setup-footnote {
+    order: initial;
+  }
+
+  .setup-privacy-card {
+    margin-top: 0;
+    border-radius: 16px;
+  }
+
+  .setup-intro {
+    margin: 20px 0 26px;
+  }
+
+  .setup-copy .setup-footnote {
+    justify-content: flex-start;
+  }
+
+  .faq-list {
+    margin-top: 22px;
   }
 
   .app-header {
@@ -2897,5 +2994,15 @@ p {
 
   .toast {
     bottom: 28px;
+  }
+}
+
+@media (max-width: 767px) {
+  .ledger-add-button {
+    z-index: 50;
+    right: 16px;
+    bottom: 148px;
+    left: auto;
+    transform: none;
   }
 }

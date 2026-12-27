@@ -173,91 +173,92 @@ function App() {
   }
 
   return (
-    <main className="app-shell app-shell-ready">
-      <header className="app-header">
-        <button className="brand" type="button" onClick={() => selectPage('home')} aria-label="ClearSpend home">
-          <span className="brand-mark"><IndianRupee size={18} strokeWidth={2.5} /></span>
-          <span>ClearSpend</span>
-        </button>
-        <button className="icon-button" type="button" onClick={() => selectPage('settings')} aria-label="Settings">
-          <SettingsIcon size={20} />
-        </button>
-      </header>
-
-      <section className="page-content" key={page}>
-        {page === 'home' && (
-          <HomeScreen
-            data={data}
-            onAdd={() => selectPage('add')}
-            onEdit={setEditingTransaction}
-            onLedger={() => selectPage('ledger')}
-            onLoadSample={handleLoadSampleData}
-            onPlan={() => selectPage('plan')}
-          />
-        )}
-        {page === 'add' && (
-          <AddScreen
-            categories={data.categories}
-            learnedRules={data.learnedRules}
-            onLearnedRule={saveLearnedRule}
-            onSave={saveTransactions}
-            storageError={storageError}
-          />
-        )}
-        {page === 'ledger' && (
-          <LedgerScreen
-            data={data}
-            onAdd={() => selectPage('add')}
-            onEdit={setEditingTransaction}
-          />
-        )}
-        {page === 'plan' && <PlanScreen data={data} />}
-        {page === 'settings' && (
-          <SettingsScreen
-            data={data}
-            onSaveIncome={(monthlyIncome) =>
-              updateData({
-                ...data,
-                settings: { ...data.settings, monthlyIncome },
-              })
-            }
-            onUpdateCategories={updateCategories}
-            onLoadSample={handleLoadSampleData}
-            onReset={handleReset}
-            storageError={storageError}
-          />
-        )}
-      </section>
-
-      <nav className="bottom-nav" aria-label="Main navigation">
-        {tabs.map(({ id, label, Icon, desktopOnly }) => (
-          <button
-            className={`nav-item${page === id ? ' active' : ''}${desktopOnly ? ' desktop-nav-settings' : ''}`}
-            type="button"
-            key={id}
-            onClick={() => selectPage(id)}
-            aria-current={page === id ? 'page' : undefined}
-          >
-            <Icon size={20} strokeWidth={page === id ? 2.4 : 1.8} />
-            <span>{label}</span>
+    <>
+      <main className="app-shell app-shell-ready">
+        <header className="app-header">
+          <button className="brand" type="button" onClick={() => selectPage('home')} aria-label="ClearSpend home">
+            <span className="brand-mark"><IndianRupee size={18} strokeWidth={2.5} /></span>
+            <span>ClearSpend</span>
           </button>
-        ))}
-      </nav>
+          <button className="icon-button" type="button" onClick={() => selectPage('settings')} aria-label="Settings">
+            <SettingsIcon size={20} />
+          </button>
+        </header>
 
+        <section className="page-content" key={page}>
+          {page === 'home' && (
+            <HomeScreen
+              data={data}
+              onAdd={() => selectPage('add')}
+              onEdit={setEditingTransaction}
+              onLedger={() => selectPage('ledger')}
+              onLoadSample={handleLoadSampleData}
+              onPlan={() => selectPage('plan')}
+            />
+          )}
+          {page === 'add' && (
+            <AddScreen
+              categories={data.categories}
+              learnedRules={data.learnedRules}
+              onLearnedRule={saveLearnedRule}
+              onSave={saveTransactions}
+              storageError={storageError}
+            />
+          )}
+          {page === 'ledger' && (
+            <LedgerScreen
+              data={data}
+              onAdd={() => selectPage('add')}
+              onEdit={setEditingTransaction}
+            />
+          )}
+          {page === 'plan' && <PlanScreen data={data} />}
+          {page === 'settings' && (
+            <SettingsScreen
+              data={data}
+              onSaveIncome={(monthlyIncome) =>
+                updateData({
+                  ...data,
+                  settings: { ...data.settings, monthlyIncome },
+                })
+              }
+              onUpdateCategories={updateCategories}
+              onLoadSample={handleLoadSampleData}
+              onReset={handleReset}
+              storageError={storageError}
+            />
+          )}
+        </section>
+
+        <nav className="bottom-nav" aria-label="Main navigation">
+          {tabs.map(({ id, label, Icon, desktopOnly }) => (
+            <button
+              className={`nav-item${page === id ? ' active' : ''}${desktopOnly ? ' desktop-nav-settings' : ''}`}
+              type="button"
+              key={id}
+              onClick={() => selectPage(id)}
+              aria-current={page === id ? 'page' : undefined}
+            >
+              <Icon size={20} strokeWidth={page === id ? 2.4 : 1.8} />
+              <span>{label}</span>
+            </button>
+          ))}
+        </nav>
+
+        {editingTransaction && (
+          <EditTransactionSheet
+            categories={data.categories}
+            onClose={() => setEditingTransaction(null)}
+            onDelete={() => deleteTransaction(editingTransaction.id)}
+            onSave={(changes) => updateTransaction(editingTransaction.id, changes)}
+            storageError={storageError}
+            transaction={editingTransaction}
+          />
+        )}
+        {toast && <div className="toast" role="status"><Check size={17} />{toast}</div>}
+      </main>
       <AICoach data={data} />
-
-      {editingTransaction && (
-        <EditTransactionSheet
-          categories={data.categories}
-          onClose={() => setEditingTransaction(null)}
-          onDelete={() => deleteTransaction(editingTransaction.id)}
-          onSave={(changes) => updateTransaction(editingTransaction.id, changes)}
-          storageError={storageError}
-          transaction={editingTransaction}
-        />
-      )}
-      {toast && <div className="toast" role="status"><Check size={17} />{toast}</div>}
-    </main>
+    </>
   )
 }
 
@@ -341,13 +342,13 @@ function AICoach({ data }) {
     <>
       <button
         aria-expanded={open}
-        aria-label={open ? 'Close Spend Mate' : 'Open Spend Mate'}
+        aria-label={open ? 'Close Penny' : 'Open Penny'}
         className="ai-coach-launcher"
         onClick={() => setOpen((current) => !current)}
         type="button"
       >
         <MessageCircle aria-hidden="true" size={19} />
-        <span className="ai-coach-launcher-label">Spend Mate</span>
+        <span className="ai-coach-launcher-label">Penny</span>
       </button>
 
       {open && (
@@ -367,12 +368,12 @@ function AICoach({ data }) {
               <div className="ai-coach-title">
                 <span className="ai-coach-icon"><Sparkles size={17} /></span>
                 <div>
-                  <h2 id="ai-coach-title">ClearSpend Spend Mate</h2>
+                  <h2 id="ai-coach-title">ClearSpend Penny</h2>
                   <p>Helpful answers from your monthly totals</p>
                 </div>
               </div>
               <button
-                aria-label="Close Spend Mate"
+                aria-label="Close Penny"
                 className="icon-button"
                 onClick={() => setOpen(false)}
                 type="button"
@@ -410,7 +411,7 @@ function AICoach({ data }) {
             </div>
 
             <form className="ai-coach-form" onSubmit={handleSubmit}>
-              <label className="sr-only" htmlFor="ai-coach-question">Ask Spend Mate</label>
+              <label className="sr-only" htmlFor="ai-coach-question">Ask Penny</label>
               <input
                 autoComplete="off"
                 disabled={loading}
@@ -448,64 +449,68 @@ function SetupScreen({ onComplete, onLoadSample, storageError }) {
 
   return (
     <div className="setup-page">
-      <header className="setup-brand">
-        <span className="brand-mark"><IndianRupee size={18} strokeWidth={2.5} /></span>
-        <span>ClearSpend</span>
-      </header>
-      <div className="setup-intro">
-        <span className="eyebrow">A calmer way to spend</span>
-        <h1>Let&apos;s set up your budget.</h1>
-        <p>Start with your monthly take-home pay. You can change this any time.</p>
-      </div>
-      <form
-        className="setup-form"
-        onSubmit={(event) => {
-          event.preventDefault()
-          if (validIncome) onComplete(numericIncome)
-        }}
-      >
-        <label htmlFor="monthly-income">Monthly take-home pay (₹)</label>
-        <div className="amount-input">
-          <span>₹</span>
-          <input
-            autoComplete="off"
-            id="monthly-income"
-            inputMode="numeric"
-            min="1"
-            onChange={(event) => setIncome(event.target.value.replace(/\D/g, ''))}
-            placeholder="e.g. 85,000"
-            required
-            type="text"
-            value={income ? Number(income).toLocaleString('en-IN') : ''}
-          />
+      <div className="setup-copy">
+        <header className="setup-brand">
+          <span className="brand-mark"><IndianRupee size={18} strokeWidth={2.5} /></span>
+          <span>ClearSpend</span>
+        </header>
+        <div className="setup-intro">
+          <span className="eyebrow">A calmer way to spend</span>
+          <h1>Let&apos;s set up your budget.</h1>
+          <p>Start with your monthly take-home pay. You can change this any time.</p>
         </div>
-        <div className="targets-preview" aria-live="polite">
-          <div className="targets-title">Your targets</div>
-          <div className="target-line">
-            <span>Needs <strong>{formatCurrency(validIncome ? numericIncome * 0.5 : 0)}</strong></span>
-            <span>Wants <strong>{formatCurrency(validIncome ? numericIncome * 0.3 : 0)}</strong></span>
-            <span>Savings <strong>{formatCurrency(validIncome ? numericIncome * 0.2 : 0)}</strong></span>
-          </div>
-          <div className="target-bar" aria-hidden="true"><i /><i /><i /></div>
-        </div>
-        <div className="privacy-card">
+        <div className="privacy-card setup-privacy-card">
           <span className="privacy-icon"><ShieldCheck size={21} /></span>
           <span><strong>Your data stays on this device</strong><small>Private by design. Nothing is uploaded.</small></span>
         </div>
-        {storageError && <p className="error-message" role="alert">{storageError}</p>}
-        <button className="primary-button" disabled={!validIncome} type="submit">Start tracking <ArrowUpRight size={18} /></button>
-        <SampleDataButton onClick={onLoadSample} />
-      </form>
-      <div className="faq-list">
-        <div className="faq-heading"><CircleHelp size={16} /> A few quick answers</div>
-        {faqs.map(([question, answer]) => (
-          <details className="faq-item" key={question}>
-            <summary>{question}<ChevronDown size={16} /></summary>
-            <p>{answer}</p>
-          </details>
-        ))}
+        <div className="faq-list">
+          <div className="faq-heading"><CircleHelp size={16} /> A few quick answers</div>
+          {faqs.map(([question, answer]) => (
+            <details className="faq-item" key={question}>
+              <summary>{question}<ChevronDown size={16} /></summary>
+              <p>{answer}</p>
+            </details>
+          ))}
+        </div>
+        <p className="setup-footnote"><LockKeyhole size={13} /> No bank connection. No account needed.</p>
       </div>
-      <p className="setup-footnote"><LockKeyhole size={13} /> No bank connection. No account needed.</p>
+      <div className="setup-panel">
+        <form
+          className="setup-form"
+          onSubmit={(event) => {
+            event.preventDefault()
+            if (validIncome) onComplete(numericIncome)
+          }}
+        >
+          <label htmlFor="monthly-income">Monthly take-home pay (₹)</label>
+          <div className="amount-input">
+            <span>₹</span>
+            <input
+              autoComplete="off"
+              id="monthly-income"
+              inputMode="numeric"
+              min="1"
+              onChange={(event) => setIncome(event.target.value.replace(/\D/g, ''))}
+              placeholder="e.g. 85,000"
+              required
+              type="text"
+              value={income ? Number(income).toLocaleString('en-IN') : ''}
+            />
+          </div>
+          <div className="targets-preview" aria-live="polite">
+            <div className="targets-title">Your targets</div>
+            <div className="target-line">
+              <span>Needs <strong>{formatCurrency(validIncome ? numericIncome * 0.5 : 0)}</strong></span>
+              <span>Wants <strong>{formatCurrency(validIncome ? numericIncome * 0.3 : 0)}</strong></span>
+              <span>Savings <strong>{formatCurrency(validIncome ? numericIncome * 0.2 : 0)}</strong></span>
+            </div>
+            <div className="target-bar" aria-hidden="true"><i /><i /><i /></div>
+          </div>
+          {storageError && <p className="error-message" role="alert">{storageError}</p>}
+          <button className="primary-button" disabled={!validIncome} type="submit">Start tracking <ArrowUpRight size={18} /></button>
+          <SampleDataButton onClick={onLoadSample} />
+        </form>
+      </div>
     </div>
   )
 }
