@@ -1,13 +1,13 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import {
   ArrowUpRight,
-  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   CircleHelp,
   Coffee,
+  FileDown,
   Home,
   IndianRupee,
   List,
@@ -16,6 +16,7 @@ import {
   MessageCircle,
   PencilLine,
   Plus,
+  Printer,
   Send,
   Settings as SettingsIcon,
   ShieldCheck,
@@ -46,9 +47,12 @@ const faqs = [
   ['Can I use it on two devices?', 'Not in this version.'],
 ]
 
+const SpendingBreakdown = lazy(() => import('./components/SpendingBreakdown.jsx'))
+
 function App() {
   const [data, setData] = useState(() => loadData())
   const [page, setPage] = useState(data.settings.setupDone ? 'home' : 'setup')
+  const [selectedMonth, setSelectedMonth] = useState(() => currentMonthKey())
   const [toast, setToast] = useState('')
   const [storageError, setStorageError] = useState('')
   const [editingTransaction, setEditingTransaction] = useState(null)
@@ -147,6 +151,7 @@ function App() {
       setStorageError('')
       setToast('')
       setEditingTransaction(null)
+      setSelectedMonth(currentMonthKey())
       setPage('setup')
       return true
     } catch {
@@ -189,6 +194,8 @@ function App() {
           {page === 'home' && (
             <HomeScreen
               data={data}
+              selectedMonth={selectedMonth}
+              onMonthChange={setSelectedMonth}
               onAdd={() => selectPage('add')}
               onEdit={setEditingTransaction}
               onLedger={() => selectPage('ledger')}
@@ -208,11 +215,13 @@ function App() {
           {page === 'ledger' && (
             <LedgerScreen
               data={data}
+              selectedMonth={selectedMonth}
+              onMonthChange={setSelectedMonth}
               onAdd={() => selectPage('add')}
               onEdit={setEditingTransaction}
             />
           )}
-          {page === 'plan' && <PlanScreen data={data} />}
+          {page === 'plan' && <PlanScreen data={data} selectedMonth={selectedMonth} />}
           {page === 'settings' && (
             <SettingsScreen
               data={data}
@@ -223,6 +232,11 @@ function App() {
                 })
               }
               onUpdateCategories={updateCategories}
+              onExport={() => downloadTransactionsCsv(
+                data.transactions,
+                data.categories,
+                'ClearSpend-All-Transactions.csv',
+              )}
               onLoadSample={handleLoadSampleData}
               onReset={handleReset}
               storageError={storageError}
@@ -538,6 +552,40 @@ function formatMonth(month) {
   return new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' }).format(monthDate(month))
 }
 
+function monthFilename(month) {
+  return `ClearSpend-${formatMonth(month).replace(/\s+/g, '-')}.csv`
+}
+
+function downloadTransactionsCsv(transactions, categories, filename) {
+  const categoryById = new Map(categories.map((category) => [category.id, category]))
+  const rows = [
+    ['Date', 'Merchant', 'Category', 'Group', 'Amount (INR)', 'Type', 'Raw Text'],
+    ...sortTransactionsNewest(transactions).map((transaction) => {
+      const category = categoryById.get(transaction.categoryId)
+      return [
+        transaction.date,
+        transaction.merchant || 'Unknown merchant',
+        category?.name ?? 'Unrecognized',
+        category?.group ?? 'Uncategorized',
+        transaction.amount,
+        transaction.type ?? 'debit',
+        transaction.rawText ?? '',
+      ]
+    }),
+  ]
+  const csv = rows
+    .map((row) => row.map((value) => `"${String(value ?? '').replaceAll('"', '""')}"`).join(','))
+    .join('\r\n')
+  const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = filename
+  document.body.append(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
 function sortTransactionsNewest(transactions) {
   return transactions
     .map((transaction, index) => ({ transaction, index }))
@@ -553,39 +601,131 @@ function spentByGroup(data, transactions, group) {
   )
 }
 
-function HomeScreen({ data, onAdd, onLedger, onLoadSample, onPlan, onEdit }) {
+function PrintReport({ data, month, transactions }) {
   const { monthlyIncome } = data.settings
-  if (!data.transactions.length) {
+  const totalSpent = transactions.reduce((total, transaction) => total + transaction.amount, 0)
+  const groups = [
+    { name: 'Needs', percent: 50 },
+    { name: 'Wants', percent: 30 },
+    { name: 'Savings', percent: 20 },
+  ].map(({ name, percent }) => ({
+    name,
+    spent: spentByGroup(data, transactions, name),
+    target: monthlyIncome * percent / 100,
+  }))
+  const categoryById = new Map(data.categories.map((category) => [category.id, category]))
+
+  return (
+    <section className="print-report">
+      <header className="print-report-header">
+        <h1>ClearSpend Monthly Report — {formatMonth(month)}</h1>
+      </header>
+      <div className="print-report-summary">
+        <div><span>Income</span><strong>{formatCurrency(monthlyIncome)}</strong></div>
+        <div><span>Total Spent</span><strong>{formatCurrency(totalSpent)}</strong></div>
+        <div><span>Left</span><strong>{formatCurrency(monthlyIncome - totalSpent)}</strong></div>
+      </div>
+      <h2>50/30/20 breakdown</h2>
+      <div className="print-report-groups">
+        {groups.map(({ name, spent, target }) => (
+          <div key={name}>
+            <strong>{name}</strong>
+            <span>{formatCurrency(spent)} spent / {formatCurrency(target)} target</span>
+          </div>
+        ))}
+      </div>
+      <h2>Transactions</h2>
+      <table className="print-report-table">
+        <thead>
+          <tr>
+            <th>Date</th>
+            <th>Merchant</th>
+            <th>Category</th>
+            <th>Group</th>
+            <th>Amount</th>
+            <th>Type</th>
+            <th>Raw Text</th>
+          </tr>
+        </thead>
+        <tbody>
+          {sortTransactionsNewest(transactions).map((transaction) => {
+            const category = categoryById.get(transaction.categoryId)
+            return (
+              <tr key={transaction.id}>
+                <td>{formatDate(transaction.date)}</td>
+                <td>{transaction.merchant || 'Unknown merchant'}</td>
+                <td>{category?.name ?? 'Unrecognized'}</td>
+                <td>{category?.group ?? 'Uncategorized'}</td>
+                <td>{formatCurrency(transaction.amount)}</td>
+                <td>{transaction.type ?? 'debit'}</td>
+                <td>{transaction.rawText}</td>
+              </tr>
+            )
+          })}
+          {!transactions.length && (
+            <tr><td colSpan="7">No expenses recorded for {formatMonth(month)}.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
+function HomeScreen({ data, selectedMonth, onMonthChange, onAdd, onLedger, onLoadSample, onPlan, onEdit }) {
+  const { monthlyIncome } = data.settings
+  const now = new Date()
+  const currentMonth = currentMonthKey(now)
+  const monthTransactions = data.transactions.filter((transaction) => transaction.date.startsWith(selectedMonth))
+  if (!monthTransactions.length) {
     return (
       <div className="home-empty">
+        <div className="month-picker home-month-picker home-empty-month-picker">
+          <button
+            aria-label="Previous month"
+            className="month-arrow"
+            onClick={() => onMonthChange(shiftMonth(selectedMonth, -1))}
+            type="button"
+          ><ChevronLeft size={18} /></button>
+          <span>{formatMonth(selectedMonth)}</span>
+          <button
+            aria-label="Next month"
+            className="month-arrow"
+            onClick={() => onMonthChange(shiftMonth(selectedMonth, 1))}
+            type="button"
+          ><ChevronRight size={18} /></button>
+        </div>
         <span className="home-empty-icon"><Coffee size={25} /></span>
-        <span className="eyebrow">A FRESH START</span>
-        <h1>Your money, made clearer.</h1>
-        <p>Paste your first expenses to see your budget.</p>
+        <span className="eyebrow">{data.transactions.length ? formatMonth(selectedMonth).toUpperCase() : 'A FRESH START'}</span>
+        <h1>No expenses recorded for {formatMonth(selectedMonth)}.</h1>
+        <p>{data.transactions.length ? 'Add expenses to see your spending breakdown.' : 'Paste your first expenses to see your budget.'}</p>
         <div className="home-empty-actions">
           <button className="primary-button" onClick={onAdd} type="button"><Plus size={18} /> Add expenses</button>
-          <SampleDataButton onClick={onLoadSample} />
+          {!data.transactions.length && <SampleDataButton onClick={onLoadSample} />}
         </div>
       </div>
     )
   }
 
-  const now = new Date()
-  const monthKey = currentMonthKey(now)
-  const monthTransactions = data.transactions.filter((transaction) => transaction.date.startsWith(monthKey))
   const monthSpend = monthTransactions.reduce((total, transaction) => total + transaction.amount, 0)
-  const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-  const daysElapsed = now.getDate()
+  const monthStart = monthDate(selectedMonth)
+  const daysInMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate()
+  const isPastMonth = selectedMonth < currentMonth
+  const isFutureMonth = selectedMonth > currentMonth
+  const daysElapsed = isPastMonth ? daysInMonth : isFutureMonth ? 0 : now.getDate()
   const expectedSpend = monthlyIncome * daysElapsed / daysInMonth
   const paceRatio = expectedSpend ? monthSpend / expectedSpend : 0
-  const burnStatus = paceRatio > 1
-    ? 'Overspending pace'
-    : paceRatio < 0.9
-      ? 'Ahead of pace'
-      : 'On track'
+  const burnStatus = isPastMonth
+    ? 'Final total'
+    : isFutureMonth
+      ? 'Upcoming month'
+      : paceRatio > 1
+        ? 'Overspending pace'
+        : paceRatio < 0.9
+          ? 'Ahead of pace'
+          : 'On track'
   const left = monthlyIncome - monthSpend
   const getCategory = (id) => data.categories.find((category) => category.id === id)
-  const recentTransactions = sortTransactionsNewest(data.transactions).slice(0, 5)
+  const recentTransactions = sortTransactionsNewest(monthTransactions).slice(0, 5)
   const budgetGroups = [
     { name: 'Needs', group: 'Needs', target: monthlyIncome * 0.5, color: 'orange' },
     { name: 'Wants', group: 'Wants', target: monthlyIncome * 0.3, color: 'lavender' },
@@ -618,14 +758,65 @@ function HomeScreen({ data, onAdd, onLedger, onLoadSample, onPlan, onEdit }) {
     .filter((merchant) => merchant.count >= 3)
     .sort((a, b) => b.amount - a.amount)
 
+  const categoryChartData = data.categories
+    .map((category) => ({
+      name: category.name,
+      amount: monthTransactions
+        .filter((transaction) => transaction.categoryId === category.id)
+        .reduce((sum, transaction) => sum + transaction.amount, 0),
+    }))
+    .filter((category) => category.amount > 0)
+  const knownCategoryIds = new Set(data.categories.map((category) => category.id))
+  const unrecognizedSpend = monthTransactions
+    .filter((transaction) => !knownCategoryIds.has(transaction.categoryId))
+    .reduce((sum, transaction) => sum + transaction.amount, 0)
+  if (unrecognizedSpend > 0) categoryChartData.push({ name: 'Unrecognized', amount: unrecognizedSpend })
+  const groupChartData = ['Needs', 'Wants', 'Savings'].map((name) => ({
+    name,
+    amount: spentByGroup(data, monthTransactions, name),
+  }))
+  const dailySpend = Array.from({ length: daysInMonth }, (_, index) => {
+    const day = String(index + 1)
+    const date = `${selectedMonth}-${day.padStart(2, '0')}`
+    return {
+      day,
+      amount: monthTransactions
+        .filter((transaction) => transaction.date === date)
+        .reduce((sum, transaction) => sum + transaction.amount, 0),
+    }
+  })
+  const hasChartSpend = monthSpend > 0
+
   return (
     <div className="home-dashboard">
       <div className="greeting-row">
-        <div><span className="eyebrow">YOUR MONEY, AT A GLANCE</span><h1>This month</h1></div>
-        <span className="home-month-label">{formatMonth(monthKey)}</span>
+        <div><span className="eyebrow">YOUR MONEY, AT A GLANCE</span><h1>Spending overview</h1></div>
+        <div className="month-picker home-month-picker">
+          <button
+            aria-label="Previous month"
+            className="month-arrow"
+            onClick={() => onMonthChange(shiftMonth(selectedMonth, -1))}
+            type="button"
+          ><ChevronLeft size={18} /></button>
+          <span>{formatMonth(selectedMonth)}</span>
+          <button
+            aria-label="Next month"
+            className="month-arrow"
+            onClick={() => onMonthChange(shiftMonth(selectedMonth, 1))}
+            type="button"
+          ><ChevronRight size={18} /></button>
+        </div>
       </div>
       <section className="home-summary-card">
-        <div className="home-summary-heading"><span>Spent this month</span><CalendarDays size={18} /></div>
+        <div className="home-summary-heading">
+          <span>Spent in {formatMonth(selectedMonth)}</span>
+          <button
+            aria-label={`View Ledger for ${formatMonth(selectedMonth)}`}
+            className="home-view-ledger-button"
+            onClick={onLedger}
+            type="button"
+          ><span>View Ledger</span><ArrowUpRight aria-hidden="true" size={14} /></button>
+        </div>
         <strong className="home-summary-amount">{formatCurrency(monthSpend)}</strong>
         <p>of {formatCurrency(monthlyIncome)} take-home</p>
         <div className="home-summary-footer">
@@ -637,11 +828,11 @@ function HomeScreen({ data, onAdd, onLedger, onLoadSample, onPlan, onEdit }) {
       <section className="home-card burn-card">
         <div className="home-card-heading"><h2>Burn rate</h2><TrendingUp size={17} /></div>
         <div className="burn-details">
-          <strong>Day {daysElapsed} <span>of {daysInMonth}</span></strong>
+          <strong>{isPastMonth ? 'Month complete' : isFutureMonth ? 'Upcoming' : <>Day {daysElapsed} <span>of {daysInMonth}</span></>}</strong>
           <span className={`burn-status ${burnStatus.toLowerCase().replaceAll(' ', '-')}`}>{burnStatus}</span>
         </div>
         <div className="burn-track"><span style={{ width: `${Math.min(daysElapsed / daysInMonth * 100, 100)}%` }} /></div>
-        <p>Month-to-date spending: {formatCurrency(monthSpend)} <span>·</span> Expected pace: {formatCurrency(expectedSpend)}</p>
+        <p>{isPastMonth ? 'Monthly spending' : 'Month-to-date spending'}: {formatCurrency(monthSpend)} <span>·</span> Expected pace: {formatCurrency(expectedSpend)}</p>
       </section>
 
       <section className="home-card budget-split-card">
@@ -662,13 +853,24 @@ function HomeScreen({ data, onAdd, onLedger, onLoadSample, onPlan, onEdit }) {
       </section>
 
       <section className="home-card leaks-card">
-        <div className="home-card-heading"><h2>Top leaks this month</h2></div>
+        <div className="home-card-heading"><h2>Top leaks in {formatMonth(selectedMonth)}</h2></div>
         {categoryLeaks.length || merchantLeaks.length ? (
           <div className="leak-list">
             {categoryLeaks.map((leak) => <LeakRow key={`category-${leak.name}`} leak={leak} label={`${leak.count} ${leak.count === 1 ? 'expense' : 'expenses'}`} />)}
             {merchantLeaks.map((leak) => <LeakRow key={`merchant-${leak.name}`} leak={leak} label={`${leak.count} transactions`} />)}
           </div>
-        ) : <p className="leaks-empty">No repeat spending patterns yet this month.</p>}
+        ) : <p className="leaks-empty">No repeat spending patterns yet in {formatMonth(selectedMonth)}.</p>}
+      </section>
+
+      <section className="home-card spending-breakdown-card">
+        <Suspense fallback={<p className="chart-loading">Loading Spending Breakdown…</p>}>
+          <SpendingBreakdown
+            categoryData={categoryChartData}
+            groupData={groupChartData}
+            dailyData={dailySpend}
+            hasSpend={hasChartSpend}
+          />
+        </Suspense>
       </section>
 
       <section className="home-card recent-card">
@@ -1004,9 +1206,9 @@ function ReviewDisclosure({ title, children }) {
   )
 }
 
-function LedgerScreen({ data, onAdd, onEdit }) {
-  const [month, setMonth] = useState(() => currentMonthKey())
+function LedgerScreen({ data, selectedMonth, onMonthChange, onAdd, onEdit }) {
   const [categoryFilter, setCategoryFilter] = useState('all')
+  const month = selectedMonth
   const monthTransactions = sortTransactionsNewest(
     data.transactions.filter((transaction) => transaction.date.startsWith(month)),
   )
@@ -1032,18 +1234,30 @@ function LedgerScreen({ data, onAdd, onEdit }) {
     }, new Map()),
   )
   const changeMonth = (amount) => {
-    setMonth((currentMonth) => shiftMonth(currentMonth, amount))
+    onMonthChange(shiftMonth(month, amount))
     setCategoryFilter('all')
   }
 
   return (
     <>
       <div className="ledger-heading">
-        <div><span className="eyebrow">YOUR SPENDING, IN ONE PLACE</span><h1>Ledger</h1></div>
-        <div className="month-picker">
-          <button aria-label="Previous month" className="month-arrow" onClick={() => changeMonth(-1)} type="button"><ChevronLeft size={18} /></button>
-          <span>{formatMonth(month)}</span>
-          <button aria-label="Next month" className="month-arrow" onClick={() => changeMonth(1)} type="button"><ChevronRight size={18} /></button>
+        <div className="ledger-title"><span className="eyebrow">YOUR SPENDING, IN ONE PLACE</span><h1>Ledger</h1></div>
+        <div className="ledger-header-controls">
+          <div className="month-picker">
+            <button aria-label="Previous month" className="month-arrow" onClick={() => changeMonth(-1)} type="button"><ChevronLeft size={18} /></button>
+            <span>{formatMonth(month)}</span>
+            <button aria-label="Next month" className="month-arrow" onClick={() => changeMonth(1)} type="button"><ChevronRight size={18} /></button>
+          </div>
+          <div className="export-actions">
+            <button
+              className="export-button"
+              onClick={() => downloadTransactionsCsv(monthTransactions, data.categories, monthFilename(month))}
+              type="button"
+            ><FileDown size={15} /> Export CSV</button>
+            <button className="export-button" onClick={() => window.print()} type="button">
+              <Printer size={15} /> Download PDF
+            </button>
+          </div>
         </div>
       </div>
       <div className="category-filter-scroll" aria-label="Filter transactions by category">
@@ -1096,11 +1310,12 @@ function LedgerScreen({ data, onAdd, onEdit }) {
       ) : (
         <div className="empty-state ledger-empty">
           <span className="empty-icon"><List size={20} /></span>
-          <h2>No expenses for {formatMonth(month)}</h2>
+          <h2>No expenses recorded for {formatMonth(month)}.</h2>
           <p>Try another month or add expenses to your ledger.</p>
         </div>
       )}
       <button className="ledger-add-button" onClick={onAdd} type="button"><Plus size={18} /> Add</button>
+      <PrintReport data={data} month={month} transactions={monthTransactions} />
     </>
   )
 }
@@ -1171,9 +1386,9 @@ function EditTransactionSheet({ categories, transaction, onClose, onSave, onDele
   )
 }
 
-function PlanScreen({ data }) {
+function PlanScreen({ data, selectedMonth }) {
   const { monthlyIncome } = data.settings
-  const month = currentMonthKey()
+  const month = selectedMonth
   const monthTransactions = data.transactions.filter((transaction) => transaction.date.startsWith(month))
   const [tips, setTips] = useState(null)
   const [copyStatus, setCopyStatus] = useState('')
@@ -1276,8 +1491,13 @@ function PlanScreen({ data }) {
     <>
       <div className="page-title">
         <span className="eyebrow">A SIMPLE 50 / 30 / 20 PLAN</span>
-        <h1>This month&apos;s plan.</h1>
-        <p>Helpful next steps based on what you&apos;ve tracked this month.</p>
+        <h1>{formatMonth(month)} plan.</h1>
+        <p>Helpful next steps based on what you&apos;ve tracked in {formatMonth(month)}.</p>
+      </div>
+      <div className="report-actions">
+        <button className="export-button" onClick={() => window.print()} type="button">
+          <Printer size={15} /> Download PDF
+        </button>
       </div>
 
       {!monthTransactions.length && (
@@ -1372,6 +1592,7 @@ function PlanScreen({ data }) {
           </section>
         </>
       )}
+      <PrintReport data={data} month={month} transactions={monthTransactions} />
     </>
   )
 }
@@ -1385,7 +1606,7 @@ function createCategoryId() {
   return `custom-${id}`
 }
 
-function SettingsScreen({ data, onSaveIncome, onUpdateCategories, onLoadSample, onReset, storageError }) {
+function SettingsScreen({ data, onSaveIncome, onUpdateCategories, onLoadSample, onExport, onReset, storageError }) {
   const [income, setIncome] = useState(String(data.settings.monthlyIncome))
   const [incomeSaved, setIncomeSaved] = useState(false)
   const [newName, setNewName] = useState('')
@@ -1499,6 +1720,7 @@ function SettingsScreen({ data, onSaveIncome, onUpdateCategories, onLoadSample, 
       </section>
 
       <div className="settings-sample-data">
+        <button className="export-button" onClick={onExport} type="button"><FileDown size={15} /> Export CSV</button>
         <SampleDataButton onClick={onLoadSample} />
       </div>
 
